@@ -3,7 +3,6 @@ require('dotenv').config({ quiet: true });
 const express = require('express');
 const path = require('path');
 const cookieSession = require('cookie-session');
-const formatos = require('./helpers/formatos');
 const routes = require('./routes');
 
 const app = express();
@@ -11,7 +10,23 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-Object.assign(app.locals, formatos);
+app.locals.moeda = function (valor) {
+  return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+};
+
+app.locals.status = {
+  recebido: { texto: 'Recebido', cor: 'info' },
+  em_preparo: { texto: 'Em preparo', cor: 'warning' },
+  pronto: { texto: 'Pronto', cor: 'primary' },
+  entregue: { texto: 'Entregue', cor: 'success' },
+  cancelado: { texto: 'Cancelado', cor: 'danger' }
+};
+
+app.locals.pagamentos = {
+  pix: 'Pix',
+  cartao: 'Cartão',
+  dinheiro: 'Dinheiro'
+};
 
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(express.urlencoded({ extended: true }));
@@ -21,29 +36,35 @@ app.use(cookieSession({
   maxAge: 24 * 60 * 60 * 1000
 }));
 
-app.use((req, res, next) => {
+app.use(function (req, res, next) {
+  const carrinho = req.session.carrinho || [];
+  let quantidade = 0;
+  for (const item of carrinho) {
+    quantidade = quantidade + item.quantidade;
+  }
+
   res.locals.usuario = req.session.usuario;
   res.locals.mensagem = req.session.mensagem;
-  res.locals.qtdCarrinho = (req.session.carrinho || []).reduce((soma, item) => soma + item.quantidade, 0);
-  delete req.session.mensagem;
+  res.locals.qtdCarrinho = quantidade;
+  req.session.mensagem = null;
   next();
 });
 
 app.use(routes);
 
-app.use((req, res) => {
+app.use(function (req, res) {
   res.status(404).render('404', { titulo: 'Página não encontrada' });
 });
 
-app.use((err, req, res, next) => {
+app.use(function (err, req, res, next) {
   console.error(err);
   res.status(500).render('erro', { titulo: 'Erro' });
 });
 
 if (require.main === module) {
   const porta = process.env.PORT || 3000;
-  app.listen(porta, () => {
-    console.log(`Servidor rodando em http://localhost:${porta}`);
+  app.listen(porta, function () {
+    console.log('Servidor rodando em http://localhost:' + porta);
   });
 }
 

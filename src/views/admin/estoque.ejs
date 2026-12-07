@@ -8,11 +8,11 @@
         <th scope="col">Produto</th>
         <th scope="col">Estoque</th>
         <th scope="col">Situação</th>
-        <th scope="col"></th>
+        <th scope="col">Ajuste</th>
       </tr>
     </thead>
     <tbody>
-      <% produtos.forEach((produto) => { %>
+      <% for (const produto of produtos) { %>
       <tr>
         <td><%= produto.nome %></td>
         <td><%= produto.estoque %></td>
@@ -24,10 +24,14 @@
           <% } %>
         </td>
         <td>
-          <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#ajuste<%= produto.id %>">Ajustar</button>
+          <form action="/admin/estoque/<%= produto.id %>" method="post" class="d-flex flex-wrap gap-2">
+            <input type="number" class="form-control form-control-sm" name="quantidade" min="0" placeholder="Nova quantidade" style="max-width: 150px" required>
+            <input type="text" class="form-control form-control-sm" name="justificativa" maxlength="255" placeholder="Justificativa" style="max-width: 220px" required>
+            <button type="submit" class="btn btn-outline-primary btn-sm">Salvar</button>
+          </form>
         </td>
       </tr>
-      <% }) %>
+      <% } %>
     </tbody>
   </table>
 </div>
@@ -49,48 +53,18 @@
       </tr>
     </thead>
     <tbody>
-      <% movimentacoes.forEach((m) => { %>
+      <% for (const m of movimentacoes) { %>
       <tr>
-        <td><%= dataHora(m.criado_em) %></td>
+        <td><%= m.data %></td>
         <td><%= m.produto %></td>
         <td><%= m.quantidade_anterior %></td>
         <td><%= m.quantidade_nova %></td>
         <td><%= m.justificativa %></td>
         <td><%= m.usuario %></td>
       </tr>
-      <% }) %>
+      <% } %>
     </tbody>
   </table>
 </div>
 <% } %>
-
-<% produtos.forEach((produto) => { %>
-<div class="modal fade" id="ajuste<%= produto.id %>" tabindex="-1" aria-labelledby="titulo<%= produto.id %>" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <form action="/admin/estoque/<%= produto.id %>" method="post">
-        <div class="modal-header">
-          <h1 class="modal-title fs-5" id="titulo<%= produto.id %>">Ajustar estoque - <%= produto.nome %></h1>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <p class="text-body-secondary">Estoque atual: <%= produto.estoque %></p>
-          <div class="mb-3">
-            <label for="quantidade<%= produto.id %>" class="form-label">Nova quantidade *</label>
-            <input type="number" class="form-control" id="quantidade<%= produto.id %>" name="quantidade" min="0" required>
-          </div>
-          <div class="mb-3">
-            <label for="justificativa<%= produto.id %>" class="form-label">Justificativa *</label>
-            <input type="text" class="form-control" id="justificativa<%= produto.id %>" name="justificativa" maxlength="255" placeholder="Ex.: nova fornada" required>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Salvar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-<% }) %>
 <%- include('../partials/footer') %>

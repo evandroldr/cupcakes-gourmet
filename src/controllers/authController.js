@@ -1,42 +1,32 @@
 const bcrypt = require('bcryptjs');
 const Usuario = require('../models/usuarioModel');
 
-const emailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-
-const entrar = (req, res, usuario) => {
-  req.session.usuario = { id: usuario.id, nome: usuario.nome, perfil: usuario.perfil };
-  const destino = req.session.voltarPara || (usuario.perfil === 'admin' ? '/admin/pedidos' : '/');
-  delete req.session.voltarPara;
-  res.redirect(destino);
-};
-
-exports.formLogin = (req, res) => {
-  if (req.session.usuario) {
-    return res.redirect('/');
-  }
+exports.formLogin = function (req, res) {
   res.render('login', { titulo: 'Entrar', email: '', erro: '' });
 };
 
-exports.login = async (req, res) => {
+exports.login = async function (req, res) {
   const email = (req.body.email || '').trim().toLowerCase();
   const senha = req.body.senha || '';
   const usuario = await Usuario.buscarPorEmail(email);
 
   if (!usuario || !usuario.ativo || !(await bcrypt.compare(senha, usuario.senha))) {
-    return res.status(401).render('login', { titulo: 'Entrar', email, erro: 'E-mail ou senha inválidos.' });
+    return res.status(401).render('login', { titulo: 'Entrar', email: email, erro: 'E-mail ou senha inválidos.' });
   }
 
-  entrar(req, res, usuario);
+  req.session.usuario = { id: usuario.id, nome: usuario.nome, perfil: usuario.perfil };
+
+  if (usuario.perfil === 'admin') {
+    return res.redirect('/admin/pedidos');
+  }
+  res.redirect('/');
 };
 
-exports.formCadastro = (req, res) => {
-  if (req.session.usuario) {
-    return res.redirect('/');
-  }
+exports.formCadastro = function (req, res) {
   res.render('cadastro', { titulo: 'Criar conta', dados: {}, erros: {} });
 };
 
-exports.cadastrar = async (req, res) => {
+exports.cadastrar = async function (req, res) {
   const dados = {
     nome: (req.body.nome || '').trim(),
     email: (req.body.email || '').trim().toLowerCase(),
@@ -45,39 +35,53 @@ exports.cadastrar = async (req, res) => {
     confirmacao: req.body.confirmacao || ''
   };
   const erros = {};
+  let temErro = false;
 
-  if (!dados.nome) {
+  if (dados.nome === '') {
     erros.nome = 'Preencha este campo.';
+    temErro = true;
   }
-  if (!dados.email) {
+  if (dados.email === '') {
     erros.email = 'Preencha este campo.';
-  } else if (!emailValido(dados.email)) {
+    temErro = true;
+  } else if (!dados.email.includes('@')) {
     erros.email = 'Informe um e-mail válido.';
+    temErro = true;
   } else if (await Usuario.buscarPorEmail(dados.email)) {
     erros.email = 'Este e-mail já está cadastrado.';
+    temErro = true;
   }
-  if (!dados.telefone) {
+  if (dados.telefone === '') {
     erros.telefone = 'Preencha este campo.';
+    temErro = true;
   }
   if (dados.senha.length < 6) {
     erros.senha = 'A senha deve ter no mínimo 6 caracteres.';
+    temErro = true;
   }
   if (dados.senha !== dados.confirmacao) {
     erros.confirmacao = 'As senhas não conferem.';
+    temErro = true;
   }
 
-  if (Object.keys(erros).length > 0) {
-    return res.status(400).render('cadastro', { titulo: 'Criar conta', dados, erros });
+  if (temErro) {
+    return res.status(400).render('cadastro', { titulo: 'Criar conta', dados: dados, erros: erros });
   }
 
-  const senha = await bcrypt.hash(dados.senha, 10);
-  const id = await Usuario.criar({ nome: dados.nome, email: dados.email, telefone: dados.telefone, senha });
+  const senhaCriptografada = await bcrypt.hash(dados.senha, 10);
+  const id = await Usuario.criar({
+    nome: dados.nome,
+    email: dados.email,
+    telefone: dados.telefone,
+    senha: senhaCriptografada
+  });
 
+  req.session.usuario = { id: id, nome: dados.nome, perfil: 'cliente' };
   req.session.mensagem = { tipo: 'success', texto: 'Conta criada com sucesso. Bem-vindo!' };
-  entrar(req, res, { id, nome: dados.nome, perfil: 'cliente' });
+  res.redirect('/');
 };
 
-exports.logout = (req, res) => {
+exports.logout = function (req, res) {
   req.session = null;
   res.redirect('/');
 };

@@ -17,7 +17,7 @@
       </tr>
     </thead>
     <tbody>
-      <% produtos.forEach((produto) => { %>
+      <% for (const produto of produtos) { %>
       <tr>
         <td><img src="<%= produto.imagem_url || '/img/sem-foto.svg' %>" alt="<%= produto.nome %>" width="60" height="45" class="rounded object-fit-cover"></td>
         <td><%= produto.nome %></td>
@@ -32,7 +32,7 @@
         </td>
         <td><a href="/admin/produtos/<%= produto.id %>/editar" class="btn btn-outline-primary btn-sm">Editar</a></td>
       </tr>
-      <% }) %>
+      <% } %>
     </tbody>
   </table>
 </div>

@@ -1,83 +1,94 @@
 const Produto = require('../models/produtoModel');
-const { montarItens } = require('../helpers/carrinho');
+const carrinhoHelper = require('../helpers/carrinho');
 
-const lerCarrinho = (req) => req.session.carrinho || [];
+exports.ver = async function (req, res) {
+  const carrinho = req.session.carrinho || [];
+  const resultado = await carrinhoHelper.montarItens(carrinho);
 
-exports.ver = async (req, res) => {
-  const carrinho = lerCarrinho(req);
-  const { itens, total } = await montarItens(carrinho);
-
-  if (itens.length !== carrinho.length) {
-    req.session.carrinho = itens.map((item) => ({ id: item.id, quantidade: item.quantidade }));
+  if (resultado.itens.length !== carrinho.length) {
+    const novoCarrinho = [];
+    for (const item of resultado.itens) {
+      novoCarrinho.push({ id: item.id, quantidade: item.quantidade });
+    }
+    req.session.carrinho = novoCarrinho;
   }
 
-  res.render('carrinho', { titulo: 'Carrinho', itens, total });
+  res.render('carrinho', { titulo: 'Carrinho', itens: resultado.itens, total: resultado.total });
 };
 
-exports.adicionar = async (req, res) => {
+exports.adicionar = async function (req, res) {
   const id = Number(req.body.produtoId);
-  const quantidade = Number.parseInt(req.body.quantidade, 10);
+  const quantidade = Number(req.body.quantidade);
   const produto = await Produto.buscarPorId(id);
 
   if (!produto) {
     return res.redirect('/');
   }
 
-  const carrinho = lerCarrinho(req);
-  const item = carrinho.find((i) => i.id === id);
-  const novaQuantidade = (item ? item.quantidade : 0) + quantidade;
-
   if (!quantidade || quantidade < 1) {
     req.session.mensagem = { tipo: 'danger', texto: 'Informe uma quantidade válida.' };
-    return res.redirect(`/produtos/${id}`);
+    return res.redirect('/produtos/' + id);
+  }
+
+  const carrinho = req.session.carrinho || [];
+  const item = carrinho.find(function (i) {
+    return i.id === id;
+  });
+
+  let novaQuantidade = quantidade;
+  if (item) {
+    novaQuantidade = item.quantidade + quantidade;
   }
 
   if (novaQuantidade > produto.estoque) {
-    req.session.mensagem = { tipo: 'danger', texto: `Quantidade indisponível. Restam ${produto.estoque} unidades.` };
-    return res.redirect(`/produtos/${id}`);
+    req.session.mensagem = { tipo: 'danger', texto: 'Quantidade indisponível. Restam ' + produto.estoque + ' unidades.' };
+    return res.redirect('/produtos/' + id);
   }
 
   if (item) {
     item.quantidade = novaQuantidade;
   } else {
-    carrinho.push({ id, quantidade });
+    carrinho.push({ id: id, quantidade: quantidade });
   }
 
   req.session.carrinho = carrinho;
   req.session.mensagem = { tipo: 'success', texto: 'Produto adicionado ao carrinho.' };
-  res.redirect(`/produtos/${id}`);
+  res.redirect('/produtos/' + id);
 };
 
-exports.atualizar = async (req, res) => {
+exports.atualizar = async function (req, res) {
   const id = Number(req.body.produtoId);
-  const quantidade = Number.parseInt(req.body.quantidade, 10);
-  let carrinho = lerCarrinho(req);
-  const item = carrinho.find((i) => i.id === id);
+  const quantidade = Number(req.body.quantidade);
+  const carrinho = req.session.carrinho || [];
+  const item = carrinho.find(function (i) {
+    return i.id === id;
+  });
 
   if (!item) {
     return res.redirect('/carrinho');
   }
 
-  if (!quantidade || quantidade < 1) {
-    carrinho = carrinho.filter((i) => i.id !== id);
-  } else {
-    const produto = await Produto.buscarPorId(id);
-    if (!produto || quantidade > produto.estoque) {
-      const restam = produto ? produto.estoque : 0;
-      req.session.mensagem = { tipo: 'danger', texto: `Quantidade indisponível. Restam ${restam} unidades.` };
-      return res.redirect('/carrinho');
-    }
-    item.quantidade = quantidade;
+  const produto = await Produto.buscarPorId(id);
+
+  if (!produto || !quantidade || quantidade < 1 || quantidade > produto.estoque) {
+    const restam = produto ? produto.estoque : 0;
+    req.session.mensagem = { tipo: 'danger', texto: 'Quantidade indisponível. Restam ' + restam + ' unidades.' };
+    return res.redirect('/carrinho');
   }
 
+  item.quantidade = quantidade;
   req.session.carrinho = carrinho;
   req.session.mensagem = { tipo: 'success', texto: 'Carrinho atualizado.' };
   res.redirect('/carrinho');
 };
 
-exports.remover = (req, res) => {
+exports.remover = function (req, res) {
   const id = Number(req.body.produtoId);
-  req.session.carrinho = lerCarrinho(req).filter((item) => item.id !== id);
+  const carrinho = req.session.carrinho || [];
+
+  req.session.carrinho = carrinho.filter(function (item) {
+    return item.id !== id;
+  });
   req.session.mensagem = { tipo: 'success', texto: 'Carrinho atualizado.' };
   res.redirect('/carrinho');
 };

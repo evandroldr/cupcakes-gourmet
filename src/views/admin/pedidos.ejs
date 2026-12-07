@@ -8,9 +8,9 @@
   <div class="col-auto">
     <select class="form-select" id="status" name="status">
       <option value="">Todos</option>
-      <% Object.entries(status).forEach(([valor, item]) => { %>
-      <option value="<%= valor %>" <%= filtro === valor ? 'selected' : '' %>><%= item.texto %></option>
-      <% }) %>
+      <% for (const valor in status) { %>
+      <option value="<%= valor %>" <%= filtro === valor ? 'selected' : '' %>><%= status[valor].texto %></option>
+      <% } %>
     </select>
   </div>
   <div class="col-auto">
@@ -36,10 +36,10 @@
       </tr>
     </thead>
     <tbody>
-      <% pedidos.forEach((pedido) => { %>
+      <% for (const pedido of pedidos) { %>
       <tr>
         <td><%= pedido.id %></td>
-        <td><%= dataHora(pedido.criado_em) %></td>
+        <td><%= pedido.data %></td>
         <td><%= pedido.cliente %></td>
         <td><%= pedido.modalidade === 'entrega' ? 'Entrega' : 'Retirada' %></td>
         <td><%= pagamentos[pedido.forma_pagamento] %></td>
@@ -47,7 +47,7 @@
         <td><span class="badge text-bg-<%= status[pedido.status].cor %>"><%= status[pedido.status].texto %></span></td>
         <td><a href="/admin/pedidos/<%= pedido.id %>" class="btn btn-outline-primary btn-sm">Abrir</a></td>
       </tr>
-      <% }) %>
+      <% } %>
     </tbody>
   </table>
 </div>

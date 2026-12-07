@@ -1,16 +1,27 @@
 const Produto = require('../models/produtoModel');
 
-exports.montarItens = async (carrinho) => {
-  const produtos = await Produto.buscarPorIds(carrinho.map((item) => item.id));
+exports.montarItens = async function (carrinho) {
+  const ids = [];
+  for (const item of carrinho) {
+    ids.push(item.id);
+  }
+
+  const produtos = await Produto.buscarPorIds(ids);
   const itens = [];
+  let total = 0;
 
-  carrinho.forEach((item) => {
-    const produto = produtos.find((p) => p.id === item.id);
+  for (const item of carrinho) {
+    const produto = produtos.find(function (p) {
+      return p.id === item.id;
+    });
+
     if (produto) {
-      itens.push({ ...produto, quantidade: item.quantidade, subtotal: produto.preco * item.quantidade });
+      produto.quantidade = item.quantidade;
+      produto.subtotal = produto.preco * item.quantidade;
+      itens.push(produto);
+      total = total + produto.subtotal;
     }
-  });
+  }
 
-  const total = itens.reduce((soma, item) => soma + item.subtotal, 0);
-  return { itens, total };
+  return { itens: itens, total: total };
 };

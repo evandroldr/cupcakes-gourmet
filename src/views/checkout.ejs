@@ -15,7 +15,7 @@
       <div id="area-entrega">
         <% if (enderecos.length > 0) { %>
         <h2 class="fs-5 fw-bold">Endereço salvo</h2>
-        <% enderecos.forEach((endereco, i) => { %>
+        <% for (let i = 0; i < enderecos.length; i++) { const endereco = enderecos[i]; %>
         <div class="form-check border rounded p-3 ps-5 mb-2">
           <input class="form-check-input" type="radio" name="enderecoId" id="endereco<%= endereco.id %>" value="<%= endereco.id %>" <%= i === 0 ? 'checked' : '' %>>
           <label class="form-check-label" for="endereco<%= endereco.id %>">
@@ -23,7 +23,7 @@
             <small class="text-body-secondary"><%= endereco.bairro %> - <%= endereco.cidade %>/<%= endereco.estado %> - CEP <%= endereco.cep %></small>
           </label>
         </div>
-        <% }) %>
+        <% } %>
         <div class="form-check border rounded p-3 ps-5 mb-3">
           <input class="form-check-input" type="radio" name="enderecoId" id="enderecoNovo" value="novo">
           <label class="form-check-label" for="enderecoNovo">Usar um novo endereço</label>
@@ -95,16 +95,16 @@
   const areaRetirada = document.getElementById('area-retirada');
   const novoEndereco = document.getElementById('novo-endereco');
 
-  document.querySelectorAll('input[name="modalidade"]').forEach((opcao) => {
-    opcao.addEventListener('change', () => {
+  document.querySelectorAll('input[name="modalidade"]').forEach(function (opcao) {
+    opcao.addEventListener('change', function () {
       const retirada = opcao.value === 'retirada';
       areaEntrega.classList.toggle('d-none', retirada);
       areaRetirada.classList.toggle('d-none', !retirada);
     });
   });
 
-  document.querySelectorAll('input[name="enderecoId"][type="radio"]').forEach((opcao) => {
-    opcao.addEventListener('change', () => {
+  document.querySelectorAll('input[name="enderecoId"][type="radio"]').forEach(function (opcao) {
+    opcao.addEventListener('change', function () {
       novoEndereco.classList.toggle('d-none', opcao.value !== 'novo');
     });
   });

@@ -1,15 +1,8 @@
 const Endereco = require('../models/enderecoModel');
 const Pedido = require('../models/pedidoModel');
-const { montarItens } = require('../helpers/carrinho');
+const carrinhoHelper = require('../helpers/carrinho');
 
-const formasPagamento = ['pix', 'cartao', 'dinheiro'];
-
-const erro = (req, res, texto, destino) => {
-  req.session.mensagem = { tipo: 'danger', texto };
-  res.redirect(destino);
-};
-
-exports.entrega = async (req, res) => {
+exports.entrega = async function (req, res) {
   const carrinho = req.session.carrinho || [];
 
   if (carrinho.length === 0) {
@@ -17,17 +10,24 @@ exports.entrega = async (req, res) => {
   }
 
   const enderecos = await Endereco.listarPorUsuario(req.session.usuario.id);
-  res.render('checkout', { titulo: 'Finalizar pedido', enderecos });
+  res.render('checkout', { titulo: 'Finalizar pedido', enderecos: enderecos });
 };
 
-exports.salvarEntrega = async (req, res) => {
+exports.salvarEntrega = async function (req, res) {
   const usuarioId = req.session.usuario.id;
 
   if (req.body.modalidade === 'retirada') {
     if (!req.body.data || !req.body.hora) {
-      return erro(req, res, 'Informe a data e o horário da retirada.', '/checkout');
+      req.session.mensagem = { tipo: 'danger', texto: 'Informe a data e o horário da retirada.' };
+      return res.redirect('/checkout');
     }
-    req.session.checkout = { modalidade: 'retirada', dataRetirada: `${req.body.data} ${req.body.hora}` };
+
+    const partes = req.body.data.split('-');
+    req.session.checkout = {
+      modalidade: 'retirada',
+      dataRetirada: req.body.data + ' ' + req.body.hora,
+      dataTexto: partes[2] + '/' + partes[1] + '/' + partes[0] + ' ' + req.body.hora
+    };
     return res.redirect('/checkout/pagamento');
   }
 
@@ -36,7 +36,8 @@ exports.salvarEntrega = async (req, res) => {
   if (enderecoId) {
     const endereco = await Endereco.buscar(enderecoId, usuarioId);
     if (!endereco) {
-      return erro(req, res, 'Escolha um endereço de entrega.', '/checkout');
+      req.session.mensagem = { tipo: 'danger', texto: 'Escolha um endereço de entrega.' };
+      return res.redirect('/checkout');
     }
   } else {
     enderecoId = await Endereco.criar(usuarioId, {
@@ -50,13 +51,13 @@ exports.salvarEntrega = async (req, res) => {
     });
   }
 
-  req.session.checkout = { modalidade: 'entrega', enderecoId };
+  req.session.checkout = { modalidade: 'entrega', enderecoId: enderecoId };
   res.redirect('/checkout/pagamento');
 };
 
-exports.pagamento = async (req, res) => {
-  const checkout = req.session.checkout;
+exports.pagamento = async function (req, res) {
   const carrinho = req.session.carrinho || [];
+  const checkout = req.session.checkout;
 
   if (carrinho.length === 0) {
     return res.redirect('/carrinho');
@@ -65,24 +66,34 @@ exports.pagamento = async (req, res) => {
     return res.redirect('/checkout');
   }
 
-  const { itens, total } = await montarItens(carrinho);
-  let endereco;
+  const resultado = await carrinhoHelper.montarItens(carrinho);
+  let endereco = null;
+
   if (checkout.modalidade === 'entrega') {
     endereco = await Endereco.buscar(checkout.enderecoId, req.session.usuario.id);
   }
 
-  res.render('pagamento', { titulo: 'Pagamento', itens, total, checkout, endereco });
+  res.render('pagamento', {
+    titulo: 'Pagamento',
+    itens: resultado.itens,
+    total: resultado.total,
+    checkout: checkout,
+    endereco: endereco
+  });
 };
 
-exports.confirmar = async (req, res) => {
-  const checkout = req.session.checkout;
+exports.confirmar = async function (req, res) {
   const carrinho = req.session.carrinho || [];
+  const checkout = req.session.checkout;
+  const forma = req.body.formaPagamento;
 
   if (carrinho.length === 0 || !checkout) {
     return res.redirect('/carrinho');
   }
-  if (!formasPagamento.includes(req.body.formaPagamento)) {
-    return erro(req, res, 'Escolha uma forma de pagamento.', '/checkout/pagamento');
+
+  if (forma !== 'pix' && forma !== 'cartao' && forma !== 'dinheiro') {
+    req.session.mensagem = { tipo: 'danger', texto: 'Escolha uma forma de pagamento.' };
+    return res.redirect('/checkout/pagamento');
   }
 
   const resultado = await Pedido.criar({
@@ -90,15 +101,16 @@ exports.confirmar = async (req, res) => {
     modalidade: checkout.modalidade,
     enderecoId: checkout.enderecoId,
     dataRetirada: checkout.dataRetirada,
-    formaPagamento: req.body.formaPagamento,
-    itens: carrinho.map((item) => ({ id: item.id, quantidade: item.quantidade }))
+    formaPagamento: forma,
+    itens: carrinho
   });
 
   if (resultado.erro) {
-    return erro(req, res, resultado.erro, '/carrinho');
+    req.session.mensagem = { tipo: 'danger', texto: resultado.erro };
+    return res.redirect('/carrinho');
   }
 
-  delete req.session.carrinho;
-  delete req.session.checkout;
-  res.redirect(`/pedidos/${resultado.id}?novo=1`);
+  req.session.carrinho = [];
+  req.session.checkout = null;
+  res.redirect('/pedidos/' + resultado.id + '?novo=1');
 };

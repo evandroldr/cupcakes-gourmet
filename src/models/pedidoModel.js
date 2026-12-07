@@ -1,51 +1,38 @@
 const db = require('../config/database');
 
-exports.criar = async (pedido) => {
-  const conexao = await db.getConnection();
+exports.criar = async function (pedido) {
+  for (const item of pedido.itens) {
+    const [produtos] = await db.query('SELECT nome, preco, estoque FROM produtos WHERE id = ? AND ativo = TRUE', [item.id]);
+    const produto = produtos[0];
 
-  try {
-    await conexao.beginTransaction();
-
-    for (const item of pedido.itens) {
-      const [produtos] = await conexao.query('SELECT nome, preco, estoque FROM produtos WHERE id = ? AND ativo = TRUE FOR UPDATE', [item.id]);
-      const produto = produtos[0];
-
-      if (!produto) {
-        await conexao.rollback();
-        return { erro: 'Um produto do carrinho não está mais disponível. Ajuste o carrinho.' };
-      }
-      if (produto.estoque < item.quantidade) {
-        await conexao.rollback();
-        return { erro: `O produto ${produto.nome} não tem estoque suficiente. Ajuste o carrinho.` };
-      }
-      item.preco = produto.preco;
+    if (!produto) {
+      return { erro: 'Um produto do carrinho não está mais disponível. Ajuste o carrinho.' };
     }
-
-    const [resultado] = await conexao.query(
-      'INSERT INTO pedidos (usuario_id, endereco_id, modalidade, data_retirada, forma_pagamento) VALUES (?, ?, ?, ?, ?)',
-      [pedido.usuarioId, pedido.enderecoId || null, pedido.modalidade, pedido.dataRetirada || null, pedido.formaPagamento]
-    );
-    const pedidoId = resultado.insertId;
-
-    for (const item of pedido.itens) {
-      await conexao.query('INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)', [pedidoId, item.id, item.quantidade, item.preco]);
-      await conexao.query('UPDATE produtos SET estoque = estoque - ? WHERE id = ?', [item.quantidade, item.id]);
+    if (produto.estoque < item.quantidade) {
+      return { erro: 'O produto ' + produto.nome + ' não tem estoque suficiente. Ajuste o carrinho.' };
     }
-
-    await conexao.query("INSERT INTO historico_status (pedido_id, usuario_id, status) VALUES (?, ?, 'recebido')", [pedidoId, pedido.usuarioId]);
-    await conexao.commit();
-    return { id: pedidoId };
-  } catch (erro) {
-    await conexao.rollback();
-    throw erro;
-  } finally {
-    conexao.release();
+    item.preco = produto.preco;
   }
+
+  const [resultado] = await db.query(
+    'INSERT INTO pedidos (usuario_id, endereco_id, modalidade, data_retirada, forma_pagamento) VALUES (?, ?, ?, ?, ?)',
+    [pedido.usuarioId, pedido.enderecoId, pedido.modalidade, pedido.dataRetirada, pedido.formaPagamento]
+  );
+  const pedidoId = resultado.insertId;
+
+  for (const item of pedido.itens) {
+    await db.query('INSERT INTO itens_pedido (pedido_id, produto_id, quantidade, preco_unitario) VALUES (?, ?, ?, ?)', [pedidoId, item.id, item.quantidade, item.preco]);
+    await db.query('UPDATE produtos SET estoque = estoque - ? WHERE id = ?', [item.quantidade, item.id]);
+  }
+
+  await db.query("INSERT INTO historico_status (pedido_id, usuario_id, status) VALUES (?, ?, 'recebido')", [pedidoId, pedido.usuarioId]);
+  return { id: pedidoId };
 };
 
-exports.listarPorUsuario = async (usuarioId) => {
+exports.listarPorUsuario = async function (usuarioId) {
   const [pedidos] = await db.query(
-    `SELECT p.id, p.status, p.modalidade, p.criado_em, SUM(i.quantidade * i.preco_unitario) + p.taxa_entrega AS total
+    `SELECT p.id, p.status, p.modalidade, DATE_FORMAT(p.criado_em, '%d/%m/%Y %H:%i') AS data,
+            SUM(i.quantidade * i.preco_unitario) + p.taxa_entrega AS total
      FROM pedidos p
      JOIN itens_pedido i ON i.pedido_id = p.id
      WHERE p.usuario_id = ?
@@ -56,9 +43,32 @@ exports.listarPorUsuario = async (usuarioId) => {
   return pedidos;
 };
 
-exports.buscarPorId = async (id) => {
+exports.listarTodos = async function (status) {
+  let sql = `SELECT p.id, p.status, p.modalidade, p.forma_pagamento, u.nome AS cliente,
+                    DATE_FORMAT(p.criado_em, '%d/%m/%Y %H:%i') AS data,
+                    SUM(i.quantidade * i.preco_unitario) + p.taxa_entrega AS total
+             FROM pedidos p
+             JOIN usuarios u ON u.id = p.usuario_id
+             JOIN itens_pedido i ON i.pedido_id = p.id`;
+  const parametros = [];
+
+  if (status) {
+    sql = sql + ' WHERE p.status = ?';
+    parametros.push(status);
+  }
+
+  sql = sql + ' GROUP BY p.id, p.status, p.modalidade, p.forma_pagamento, u.nome, p.criado_em, p.taxa_entrega ORDER BY p.id DESC';
+
+  const [pedidos] = await db.query(sql, parametros);
+  return pedidos;
+};
+
+exports.buscarPorId = async function (id) {
   const [pedidos] = await db.query(
-    `SELECT p.*, u.nome AS cliente, u.telefone, e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.estado, e.cep
+    `SELECT p.*, u.nome AS cliente, u.telefone,
+            DATE_FORMAT(p.criado_em, '%d/%m/%Y %H:%i') AS data,
+            DATE_FORMAT(p.data_retirada, '%d/%m/%Y %H:%i') AS retirada,
+            e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.estado, e.cep
      FROM pedidos p
      JOIN usuarios u ON u.id = p.usuario_id
      LEFT JOIN enderecos e ON e.id = p.endereco_id
@@ -78,8 +88,9 @@ exports.buscarPorId = async (id) => {
      WHERE i.pedido_id = ?`,
     [id]
   );
+
   const [historico] = await db.query(
-    `SELECT h.status, h.criado_em, u.nome AS usuario
+    `SELECT h.status, u.nome AS usuario, DATE_FORMAT(h.criado_em, '%d/%m/%Y %H:%i') AS data
      FROM historico_status h
      JOIN usuarios u ON u.id = h.usuario_id
      WHERE h.pedido_id = ?
@@ -87,55 +98,25 @@ exports.buscarPorId = async (id) => {
     [id]
   );
 
+  let total = pedido.taxa_entrega;
+  for (const item of itens) {
+    total = total + item.quantidade * item.preco_unitario;
+  }
+
   pedido.itens = itens;
   pedido.historico = historico;
-  pedido.total = itens.reduce((soma, item) => soma + item.quantidade * item.preco_unitario, 0) + pedido.taxa_entrega;
+  pedido.total = total;
   return pedido;
 };
 
-exports.listarTodos = async (status) => {
-  const params = [];
-  let filtro = '';
+exports.alterarStatus = async function (id, status, usuarioId) {
+  await db.query('UPDATE pedidos SET status = ? WHERE id = ?', [status, id]);
+  await db.query('INSERT INTO historico_status (pedido_id, usuario_id, status) VALUES (?, ?, ?)', [id, usuarioId, status]);
 
-  if (status) {
-    filtro = 'WHERE p.status = ?';
-    params.push(status);
-  }
-
-  const [pedidos] = await db.query(
-    `SELECT p.id, p.status, p.modalidade, p.forma_pagamento, p.criado_em, u.nome AS cliente,
-            SUM(i.quantidade * i.preco_unitario) + p.taxa_entrega AS total
-     FROM pedidos p
-     JOIN usuarios u ON u.id = p.usuario_id
-     JOIN itens_pedido i ON i.pedido_id = p.id
-     ${filtro}
-     GROUP BY p.id, p.status, p.modalidade, p.forma_pagamento, p.criado_em, u.nome, p.taxa_entrega
-     ORDER BY p.status IN ('entregue', 'cancelado'), p.id`,
-    params
-  );
-  return pedidos;
-};
-
-exports.alterarStatus = async (id, status, usuarioId) => {
-  const conexao = await db.getConnection();
-
-  try {
-    await conexao.beginTransaction();
-    await conexao.query('UPDATE pedidos SET status = ? WHERE id = ?', [status, id]);
-    await conexao.query('INSERT INTO historico_status (pedido_id, usuario_id, status) VALUES (?, ?, ?)', [id, usuarioId, status]);
-
-    if (status === 'cancelado') {
-      await conexao.query(
-        'UPDATE produtos p JOIN itens_pedido i ON i.produto_id = p.id SET p.estoque = p.estoque + i.quantidade WHERE i.pedido_id = ?',
-        [id]
-      );
-    }
-
-    await conexao.commit();
-  } catch (erro) {
-    await conexao.rollback();
-    throw erro;
-  } finally {
-    conexao.release();
+  if (status === 'cancelado') {
+    await db.query(
+      'UPDATE produtos p JOIN itens_pedido i ON i.produto_id = p.id SET p.estoque = p.estoque + i.quantidade WHERE i.pedido_id = ?',
+      [id]
+    );
   }
 };

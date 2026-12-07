@@ -1,14 +1,12 @@
 const express = require('express');
-const { exigirLogin, exigirAdmin } = require('../middlewares/auth');
+const auth = require('../middlewares/auth');
 const homeController = require('../controllers/homeController');
 const produtoController = require('../controllers/produtoController');
 const authController = require('../controllers/authController');
 const carrinhoController = require('../controllers/carrinhoController');
 const checkoutController = require('../controllers/checkoutController');
 const pedidoController = require('../controllers/pedidoController');
-const adminPedidoController = require('../controllers/adminPedidoController');
-const adminProdutoController = require('../controllers/adminProdutoController');
-const adminEstoqueController = require('../controllers/adminEstoqueController');
+const adminController = require('../controllers/adminController');
 
 const router = express.Router();
 
@@ -26,26 +24,22 @@ router.post('/carrinho/adicionar', carrinhoController.adicionar);
 router.post('/carrinho/atualizar', carrinhoController.atualizar);
 router.post('/carrinho/remover', carrinhoController.remover);
 
-router.get('/checkout', exigirLogin, checkoutController.entrega);
-router.post('/checkout', exigirLogin, checkoutController.salvarEntrega);
-router.get('/checkout/pagamento', exigirLogin, checkoutController.pagamento);
-router.post('/pedidos', exigirLogin, checkoutController.confirmar);
+router.get('/checkout', auth.exigirLogin, checkoutController.entrega);
+router.post('/checkout', auth.exigirLogin, checkoutController.salvarEntrega);
+router.get('/checkout/pagamento', auth.exigirLogin, checkoutController.pagamento);
+router.post('/pedidos', auth.exigirLogin, checkoutController.confirmar);
+router.get('/pedidos', auth.exigirLogin, pedidoController.listar);
+router.get('/pedidos/:id', auth.exigirLogin, pedidoController.detalhes);
 
-router.get('/pedidos', exigirLogin, pedidoController.listar);
-router.get('/pedidos/:id', exigirLogin, pedidoController.detalhes);
-
-router.get('/admin', exigirAdmin, (req, res) => res.redirect('/admin/pedidos'));
-router.get('/admin/pedidos', exigirAdmin, adminPedidoController.listar);
-router.get('/admin/pedidos/:id', exigirAdmin, adminPedidoController.detalhes);
-router.post('/admin/pedidos/:id/status', exigirAdmin, adminPedidoController.alterarStatus);
-
-router.get('/admin/produtos', exigirAdmin, adminProdutoController.listar);
-router.get('/admin/produtos/novo', exigirAdmin, adminProdutoController.novo);
-router.post('/admin/produtos', exigirAdmin, adminProdutoController.criar);
-router.get('/admin/produtos/:id/editar', exigirAdmin, adminProdutoController.editar);
-router.post('/admin/produtos/:id', exigirAdmin, adminProdutoController.atualizar);
-
-router.get('/admin/estoque', exigirAdmin, adminEstoqueController.listar);
-router.post('/admin/estoque/:id', exigirAdmin, adminEstoqueController.ajustar);
+router.get('/admin/pedidos', auth.exigirAdmin, adminController.pedidos);
+router.get('/admin/pedidos/:id', auth.exigirAdmin, adminController.pedido);
+router.post('/admin/pedidos/:id/status', auth.exigirAdmin, adminController.alterarStatus);
+router.get('/admin/produtos', auth.exigirAdmin, adminController.produtos);
+router.get('/admin/produtos/novo', auth.exigirAdmin, adminController.novoProduto);
+router.post('/admin/produtos', auth.exigirAdmin, adminController.criarProduto);
+router.get('/admin/produtos/:id/editar', auth.exigirAdmin, adminController.editarProduto);
+router.post('/admin/produtos/:id', auth.exigirAdmin, adminController.atualizarProduto);
+router.get('/admin/estoque', auth.exigirAdmin, adminController.estoque);
+router.post('/admin/estoque/:id', auth.exigirAdmin, adminController.ajustarEstoque);
 
 module.exports = router;

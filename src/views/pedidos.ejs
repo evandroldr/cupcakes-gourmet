@@ -8,15 +8,15 @@
 <% } %>
 
 <div class="list-group">
-  <% pedidos.forEach((pedido) => { %>
+  <% for (const pedido of pedidos) { %>
   <a href="/pedidos/<%= pedido.id %>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3">
     <div>
       <div class="fw-bold">Pedido nº <%= pedido.id %></div>
-      <small class="text-body-secondary"><%= dataHora(pedido.criado_em) %> - <%= pedido.modalidade === 'entrega' ? 'Entrega' : 'Retirada' %></small>
+      <small class="text-body-secondary"><%= pedido.data %> - <%= pedido.modalidade === 'entrega' ? 'Entrega' : 'Retirada' %></small>
       <div class="text-primary fw-bold"><%= moeda(pedido.total) %></div>
     </div>
     <span class="badge text-bg-<%= status[pedido.status].cor %>"><%= status[pedido.status].texto %></span>
   </a>
-  <% }) %>
+  <% } %>
 </div>
 <%- include('partials/footer') %>

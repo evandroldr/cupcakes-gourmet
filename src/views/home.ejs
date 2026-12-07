@@ -22,7 +22,7 @@
 <% } %>
 
 <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
-  <% produtos.forEach((produto) => { %>
+  <% for (const produto of produtos) { %>
   <div class="col">
     <div class="card h-100">
       <img src="<%= produto.imagem_url || '/img/sem-foto.svg' %>" class="card-img-top" alt="<%= produto.nome %>">
@@ -40,6 +40,6 @@
       </div>
     </div>
   </div>
-  <% }) %>
+  <% } %>
 </div>
 <%- include('partials/footer') %>

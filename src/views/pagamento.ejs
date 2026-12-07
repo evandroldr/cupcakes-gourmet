@@ -1,5 +1,4 @@
 <%- include('partials/header') %>
-<% const descricoes = { pix: 'QR Code no caixa da loja', cartao: 'Crédito ou débito na maquininha', dinheiro: 'Pagamento em espécie' } %>
 <div class="row justify-content-center">
   <div class="col-lg-7">
     <h1 class="fs-2 fw-bold mb-1">Finalizar pedido</h1>
@@ -7,27 +6,39 @@
 
     <form action="/pedidos" method="post">
       <h2 class="fs-5 fw-bold">Forma de pagamento</h2>
-      <% Object.entries(pagamentos).forEach(([valor, nome]) => { %>
       <div class="form-check border rounded p-3 ps-5 mb-2">
-        <input class="form-check-input" type="radio" name="formaPagamento" id="<%= valor %>" value="<%= valor %>">
-        <label class="form-check-label" for="<%= valor %>">
-          <span class="fw-bold"><%= nome %></span><br>
-          <small class="text-body-secondary"><%= descricoes[valor] %></small>
+        <input class="form-check-input" type="radio" name="formaPagamento" id="pix" value="pix">
+        <label class="form-check-label" for="pix">
+          <span class="fw-bold">Pix</span><br>
+          <small class="text-body-secondary">QR Code no caixa da loja</small>
         </label>
       </div>
-      <% }) %>
+      <div class="form-check border rounded p-3 ps-5 mb-2">
+        <input class="form-check-input" type="radio" name="formaPagamento" id="cartao" value="cartao">
+        <label class="form-check-label" for="cartao">
+          <span class="fw-bold">Cartão</span><br>
+          <small class="text-body-secondary">Crédito ou débito na maquininha</small>
+        </label>
+      </div>
+      <div class="form-check border rounded p-3 ps-5 mb-2">
+        <input class="form-check-input" type="radio" name="formaPagamento" id="dinheiro" value="dinheiro">
+        <label class="form-check-label" for="dinheiro">
+          <span class="fw-bold">Dinheiro</span><br>
+          <small class="text-body-secondary">Pagamento em espécie</small>
+        </label>
+      </div>
 
       <div class="alert alert-warning mt-3" role="alert">O pagamento é feito na loja ou na entrega.</div>
 
       <h2 class="fs-5 fw-bold mt-4">Resumo do pedido</h2>
       <div class="card bg-body-tertiary mb-3">
         <div class="card-body">
-          <% itens.forEach((item) => { %>
+          <% for (const item of itens) { %>
           <div class="d-flex justify-content-between mb-1">
             <span><%= item.quantidade %>x <%= item.nome %></span>
             <span><%= moeda(item.subtotal) %></span>
           </div>
-          <% }) %>
+          <% } %>
           <div class="d-flex justify-content-between mb-1">
             <span>Entrega</span>
             <span class="text-success fw-bold">Grátis</span>
@@ -41,7 +52,7 @@
           <% if (checkout.modalidade === 'entrega' && endereco) { %>
           <p class="mb-0 small">Entrega em: <%= endereco.logradouro %>, <%= endereco.numero %> - <%= endereco.bairro %> - <%= endereco.cidade %>/<%= endereco.estado %></p>
           <% } else { %>
-          <p class="mb-0 small">Retirada na loja em <%= dataHora(checkout.dataRetirada) %></p>
+          <p class="mb-0 small">Retirada na loja em <%= checkout.dataTexto %></p>
           <% } %>
         </div>
       </div>
